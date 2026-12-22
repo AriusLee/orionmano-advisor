@@ -32,6 +32,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ValuationNav, ValuationPageHeader } from '@/components/valuation/valuation-nav';
+import { LatestFinancialsDialog } from '@/components/valuation/latest-financials-dialog';
+import { PeriodBadge } from '@/components/valuation/period-badge';
 import { PeriodPicker } from '@/components/documents/period-picker';
 import { fmtDate, fmtNumber } from '@/lib/valuation-format';
 
@@ -40,6 +42,9 @@ interface Period {
   label: string;
   period_type: string;
   fiscal_year: number | null;
+  months_covered: number | null;
+  basis: string | null;
+  role: string;
   locked: boolean;
   locked_at: string | null;
   locked_by: string | null;
@@ -49,6 +54,7 @@ interface Period {
 interface Cell {
   id: string;
   value: number | null;
+  normalized: number | null;
   currency: string | null;
   unit: string | null;
   source_document_id: string | null;
@@ -112,6 +118,7 @@ interface FinancialsData {
   discrepancies: Discrepancy[];
   amendments: Amendment[];
   documents: DocRow[];
+  model_units: { currency: string | null; unit: string | null } | null;
 }
 
 function sourceText(c: Cell): string {
@@ -134,6 +141,8 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
   const [editing, setEditing] = useState<{ period: Period; row: Row } | null>(null);
   const [unlocking, setUnlocking] = useState<Period | null>(null);
   const [addingPeriod, setAddingPeriod] = useState(false);
+  const [addingLatest, setAddingLatest] = useState(false);
+  const [normalize, setNormalize] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [showDocs, setShowDocs] = useState(false);
 
@@ -215,6 +224,11 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
     return '';
   };
 
+  const modelUnit = unitText(data?.model_units?.currency ?? null, data?.model_units?.unit ?? null);
+  // Worth offering only when some column isn't already in the model's units.
+  const mixedUnits = !!modelUnit && periods.some((p) => periodUnit(p) && periodUnit(p) !== modelUnit);
+  const normalized = normalize && mixedUnits;
+
   return (
     <div className="space-y-6 pb-16">
       <ValuationPageHeader
@@ -225,6 +239,9 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setAddingPeriod(true)} className="cursor-pointer">
               <Plus /> Add period
+            </Button>
+            <Button onClick={() => setAddingLatest(true)} className="cursor-pointer">
+              <Plus /> Add latest financials
             </Button>
             <Button variant="outline" onClick={resync} disabled={resyncing} className="cursor-pointer">
               {resyncing ? <Loader2 className="animate-spin" /> : <RefreshCw />} Re-read documents
@@ -303,6 +320,13 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
             </Card>
           )}
 
+          {mixedUnits && (
+            <label className="flex w-fit items-center gap-2 text-sm cursor-pointer">
+              <input type="checkbox" checked={normalize} onChange={(e) => setNormalize(e.target.checked)} className="cursor-pointer" />
+              Show every period in {modelUnit}
+              <span className="text-xs text-muted-foreground">Periods use different currencies or units. The stored figures stay as reported.</span>
+            </label>
+          )}
           <Card className="gap-0 overflow-x-auto py-0">
             <table className="w-full text-sm" style={{ minWidth: `${13 + periods.length * 9.5}rem` }}>
               <thead>
@@ -335,8 +359,10 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
                         )}
                       </div>
                       <div className="mt-0.5 text-[10px] font-normal text-muted-foreground">
-                        {p.period_type === 'interim' ? 'Interim · ' : ''}
-                        {periodUnit(p) || '—'}
+                        {(normalized ? modelUnit : periodUnit(p)) || '—'}
+                      </div>
+                      <div className="mt-1 flex justify-end">
+                        <PeriodBadge periodType={p.period_type} months={p.months_covered} basis={p.basis} role={p.role} />
                       </div>
                     </th>
                   ))}
@@ -365,6 +391,7 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
                         </td>
                         {periods.map((p) => {
                           const c = r.values[p.label];
+                          const shown = c && (normalized ? c.normalized : c.value);
                           return (
                             <td key={p.id} className="px-3 py-1.5 text-right">
                               <button
@@ -378,7 +405,7 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
                                   c?.review_note && 'bg-orange-500/10 ring-1 ring-inset ring-orange-500/40',
                                 )}
                               >
-                                {c ? fmtNumber(c.value, Math.abs(c.value ?? 0) < 100 && c.value !== Math.round(c.value ?? 0) ? 2 : 0) : '·'}
+                                {c ? fmtNumber(shown, Math.abs(shown ?? 0) < 100 && shown !== Math.round(shown ?? 0) ? 2 : 0) : '·'}
                                 {c && (
                                   <span className="block truncate text-[9.5px] font-sans text-muted-foreground/70">
                                     {c.review_note ? (
@@ -466,6 +493,19 @@ export default function HistoricalFiguresPage({ params }: { params: Promise<{ id
           onClose={() => setUnlocking(null)}
           onSaved={() => {
             setUnlocking(null);
+            load();
+          }}
+        />
+      )}
+      {addingLatest && (
+        <LatestFinancialsDialog
+          companyId={id}
+          onClose={() => {
+            setAddingLatest(false);
+            load();
+          }}
+          onSaved={() => {
+            setAddingLatest(false);
             load();
           }}
         />

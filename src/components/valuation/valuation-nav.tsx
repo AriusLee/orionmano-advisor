@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, History, Landmark, MessagesSquare, Globe2 } from 'lucide-react';
+import { BarChart3, History, Landmark, MessagesSquare, Globe2, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -17,6 +17,7 @@ export function ValuationNav({ companyId }: { companyId: string }) {
     { href: base, label: 'Workpaper', icon: BarChart3 },
     { href: `${base}/versions`, label: 'Versions', icon: History },
     { href: `${base}/financials`, label: 'Historical figures', icon: Landmark },
+    { href: `${base}/actuals`, label: 'Actual vs forecast', icon: Target },
     { href: `${base}/qa`, label: 'Counterparty Q&A', icon: MessagesSquare },
     { href: `${base}/market-data`, label: 'Market data', icon: Globe2 },
   ];

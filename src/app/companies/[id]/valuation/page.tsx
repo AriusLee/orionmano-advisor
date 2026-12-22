@@ -26,6 +26,7 @@ import { ValuationDashboard, type ValuationSummary } from '@/components/reports/
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Link from 'next/link';
+import { PendingVersionNotice, type PendingVersion } from '@/components/valuation/pending-version';
 import { ValuationNav } from '@/components/valuation/valuation-nav';
 
 interface Document {
@@ -289,6 +290,10 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
   const [company, setCompany] = useState<CompanyMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  // A run that moved EV past the limit; the previous version stays current.
+  const [pending, setPending] = useState<PendingVersion | null>(null);
+  // While a run is in flight `pending` is still the earlier one, if any.
+  const pendingAtStart = pending?.version_id ?? null;
   const [generationStartedAt, setGenerationStartedAt] = useState<string | null>(null);
   const [progressMessage, setProgressMessage] = useState<string>('Loading extracted documents…');
   const [result, setResult] = useState<WorkpaperResult | null>(null);
@@ -398,6 +403,7 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
         errors: string[];
         summary?: ValuationSummary | null;
         parsed_inputs?: Record<string, unknown>;
+        needs_confirmation?: PendingVersion | null;
         report_id?: string | null;
         version_no?: number | null;
       };
@@ -426,6 +432,11 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
           body: JSON.stringify(parsed),
         });
         parsedForLatest = parsed;
+      }
+      if (res.needs_confirmation) {
+        setPending(res.needs_confirmation);
+        toast.warning(`v${res.needs_confirmation.version_no} needs your confirmation`);
+        return;
       }
 
       const status = (['success', 'partial', 'failed'] as const).includes(res.status as 'success')
@@ -652,6 +663,12 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
       try {
         const res = await apiFetch(`/companies/${id}/valuation/latest`);
         const fresh = await res.json();
+        if (fresh?.needs_confirmation && fresh.needs_confirmation.version_id !== pendingAtStart) {
+          setPending(fresh.needs_confirmation);
+          setGenerating(false);
+          setGenerationStartedAt(null);
+          return;
+        }
         if (!fresh || !fresh.summary || !fresh.generated_at) return;
         const freshMs = new Date(fresh.generated_at).getTime();
         if (!Number.isFinite(freshMs) || freshMs < startMs) return;
@@ -674,7 +691,7 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
       }
     }, 5000);
     return () => clearInterval(interval);
-  }, [generating, generationStartedAt, id]);
+  }, [generating, generationStartedAt, id, pendingAtStart]);
 
   const loadData = useCallback(() => {
     Promise.all([
@@ -732,6 +749,7 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
           streamsInitializedRef.current = true;
         }
         if (l && l.summary) setLatest(l as LatestSummary);
+        setPending(l?.needs_confirmation ?? null);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -769,6 +787,7 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
         summary?: ValuationSummary | null;
         report_id?: string | null;
         version_no?: number | null;
+        needs_confirmation?: PendingVersion | null;
       }>(`/companies/${id}/valuation/generate-workpaper`, {
         method: 'POST',
         body: JSON.stringify({
@@ -782,6 +801,11 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
         }),
       });
 
+      if (res.needs_confirmation) {
+        setPending(res.needs_confirmation);
+        toast.warning(`v${res.needs_confirmation.version_no} needs your confirmation`);
+        return;
+      }
       const status = res.status === 'success' || res.status === 'partial' || res.status === 'failed'
         ? (res.status as WorkpaperResult['status'])
         : 'success';
@@ -866,6 +890,7 @@ export default function ValuationPage({ params }: { params: Promise<{ id: string
         </div>
       </div>
       <ValuationNav companyId={id} />
+      {pending && !generating && <PendingVersionNotice companyId={id} pending={pending} onDecided={loadData} />}
 
       <RunConfigCard
         targetValuation={targetValuation}

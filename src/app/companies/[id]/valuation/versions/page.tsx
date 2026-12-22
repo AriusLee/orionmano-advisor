@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PendingVersionNotice } from '@/components/valuation/pending-version';
 import { ValuationNav, ValuationPageHeader } from '@/components/valuation/valuation-nav';
 import { changeTone, fmtDate, fmtMoney, fmtPct } from '@/lib/valuation-format';
 
@@ -45,6 +46,8 @@ const TRIGGER_TONE: Record<string, 'info' | 'success' | 'warning' | 'neutral'> =
   regenerate_inputs: 'neutral',
   regenerate_xlsx: 'neutral',
   legacy_import: 'neutral',
+  roll_forward: 'info',
+  rebase: 'info',
 };
 
 export default function ValuationVersionsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -87,6 +90,20 @@ export default function ValuationVersionsPage({ params }: { params: Promise<{ id
         description="Every workpaper run is kept as a version — generated, re-uploaded, changed through counterparty Q&A, or restored. One is current; the rest stay as history and can be restored."
       />
       <ValuationNav companyId={id} />
+      {items.filter((v) => v.status === 'pending').map((v) => {
+        const cur = items.find((x) => x.status === 'active');
+        return cur ? (
+          <PendingVersionNotice
+            key={v.id}
+            companyId={id}
+            pending={{
+              version_id: v.id, version_no: v.version_no, previous_version_no: cur.version_no, ev_before: cur.ev, ev_after: v.ev,
+              change_pct: cur.ev && v.ev != null ? (v.ev - cur.ev) / Math.abs(cur.ev) : null, currency: v.currency, unit: v.unit,
+            }}
+            onDecided={load}
+          />
+        ) : null;
+      })}
 
       {loading ? (
         <div className="flex justify-center py-16">
@@ -133,6 +150,8 @@ export default function ValuationVersionsPage({ params }: { params: Promise<{ id
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {v.status === 'active' && <Badge variant="success">Current</Badge>}
+                      {v.status === 'pending' && <Badge variant="danger">Needs confirmation</Badge>}
+                      {v.status === 'discarded' && <Badge variant="neutral">Not accepted</Badge>}
                       <Badge variant={TRIGGER_TONE[v.trigger] ?? 'neutral'}>{v.trigger_label}</Badge>
                       {v.error_count > 0 && <Badge variant="danger">{v.error_count} errors</Badge>}
                     </div>
@@ -159,7 +178,7 @@ export default function ValuationVersionsPage({ params }: { params: Promise<{ id
                         </Button>
                       </Link>
                     )}
-                    {v.status !== 'active' && (
+                    {v.status !== 'active' && v.status !== 'pending' && (
                       <Button
                         variant="outline"
                         size="sm"
