@@ -78,6 +78,15 @@ export interface TrendPoint {
   ebitda_seasonal: number | null;
 }
 
+export interface Explanation {
+  key: string;
+  label: string;
+  market_data: string;
+  source: string;
+  cause: string | null;
+  cause_label: string | null;
+}
+
 export interface TrackResult extends BasisView {
   fiscal_year: number;
   available_years: number[];
@@ -97,6 +106,8 @@ export interface TrackResult extends BasisView {
   balance: { nwc?: number; net_debt?: number };
   bands: { on_track: number; watch: number };
   notes: string[];
+  /** Absent until the API that stores them is deployed. */
+  explanations?: Explanation[];
 }
 
 export interface TrackingSettings {

@@ -6,7 +6,7 @@ import { AlertTriangle, Download, Loader2, Plus, Settings2, Sparkles, Target } f
 import { toast } from 'sonner';
 import { apiFetch, apiJson, uploadUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { STATUS, type BasisView, type RunRate, type Tracking, type TrackingSettings, type TrackResult } from '@/lib/actuals';
+import { type BasisView, type RunRate, type Tracking, type TrackingSettings, type TrackResult } from '@/lib/actuals';
 import { fmtDate, fmtMoney, fmtNumber, fmtPct } from '@/lib/valuation-format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,8 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ActualsRunDialog } from '@/components/valuation/actuals-run-dialogs';
 import { LatestFinancialsDialog } from '@/components/valuation/latest-financials-dialog';
+import { MarketContext } from '@/components/valuation/market-context';
+import { StatusBadge } from '@/components/valuation/status-badge';
 import { TrendChart } from '@/components/valuation/trend-chart';
 import { ValuationNav, ValuationPageHeader } from '@/components/valuation/valuation-nav';
 
@@ -26,11 +28,6 @@ const TD = 'px-3 py-2 text-right font-mono tabular-nums';
 function tone(favourable: boolean | null): string {
   if (favourable == null) return '';
   return favourable ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400';
-}
-
-function StatusBadge({ status }: { status: string | null }) {
-  const s = status ? STATUS[status] : null;
-  return s ? <Badge variant={s.variant}>{s.label}</Badge> : <span className="text-muted-foreground">—</span>;
 }
 
 export default function ActualVsForecastPage({ params }: { params: Promise<{ id: string }> }) {
@@ -142,6 +139,8 @@ export default function ActualVsForecastPage({ params }: { params: Promise<{ id:
               </div>
 
               <SummaryTable result={r} view={view} />
+
+              <MarketContext companyId={id} result={r} view={view} onSaved={load} />
 
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card className="px-4"><TrendChart result={r} metric="revenue" title="Revenue" unit={unit} /></Card>
