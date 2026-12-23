@@ -199,6 +199,10 @@ export default function ActualVsForecastPage({ params }: { params: Promise<{ id:
   );
 }
 
+function NotProrated() {
+  return <span className="whitespace-nowrap font-sans text-xs font-normal text-muted-foreground" title="Negative figures are shown as reported and not pro-rated">Not pro-rated</span>;
+}
+
 function SummaryTable({ result: r, view }: { result: TrackResult; view: BasisView }) {
   const fx = view.rows.some((x) => x.fx_effect);
   return (
@@ -226,11 +230,11 @@ function SummaryTable({ result: r, view }: { result: TrackResult; view: BasisVie
                 {x.derived && <span className="ml-1.5 text-xs font-normal text-muted-foreground" title="Calculated from the other lines">derived</span>}
               </td>
               <td className={TD}>{fmtNumber(x.forecast)}</td>
-              <td className={TD} title={x.factor != null ? `${fmtPct(x.factor)} of the year` : undefined}>{fmtNumber(x.prorated)}</td>
+              <td className={TD} title={x.factor != null ? `${fmtPct(x.factor)} of the year` : undefined}>{x.forecast_not_prorated ? <NotProrated /> : fmtNumber(x.prorated)}</td>
               <td className={TD}>{fmtNumber(x.actual)}</td>
               <td className={cn(TD, tone(x.favourable))}>{fmtNumber(x.variance)}</td>
               <td className={cn(TD, tone(x.favourable))}>{fmtPct(x.variance_pct, 1, true)}</td>
-              <td className={TD}>{fmtNumber(x.annualised)}</td>
+              <td className={TD}>{x.actual_not_prorated ? <NotProrated /> : fmtNumber(x.annualised)}</td>
               <td className={TD}>{fmtNumber(x.ltm)}</td>
               {fx && <td className={TD}>{fmtNumber(x.fx_effect)}</td>}
               <td className="px-3 py-2"><StatusBadge status={x.status} /></td>

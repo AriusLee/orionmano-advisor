@@ -10,6 +10,9 @@ export interface LineRow {
   factor: number | null;
   prorated: number | null;
   actual: number | null;
+  /** Negative in an interim period, so shown as reported. */
+  forecast_not_prorated: boolean;
+  actual_not_prorated: boolean;
   derived: boolean;
   variance: number | null;
   variance_pct: number | null;
@@ -57,7 +60,7 @@ export interface StreamRow {
 }
 
 export interface RunRate {
-  achieved_per_month: number;
+  achieved_per_month: number | null;
   required_per_month: number | null;
   months_left: number | null;
   annualised: number | null;
